@@ -84,7 +84,7 @@ The tests keep the same list of fields (`FIELDS` in `tests/lab.test.mjs`). A new
 
 Two limits of the simulator today:
 
-- **Batteries:** the voltage changes only the balancing robot with DC motors. It changes neither the thrust of a rotor nor the top speed of a stepper motor.
+- **Batteries:** the voltage changes only the arm and the balancing robot with DC motors. It changes neither the thrust of a rotor nor the top speed of a stepper motor.
 - **Blowers:** `robots/levitator.js` never asks for more than 1.35 times the holding speed, so a `reserve` above 1.35 changes nothing.
 
 ## Example: add a stepper motor
@@ -117,7 +117,7 @@ Read `CLAUDE.md` first. `core/` must not learn anything about your robot.
    - Besides these functions, the page and `core/` need:
      - `id`: also the name of the brain file;
      - `name` and `about`: `{ en, ro }`;
-     - `slots`: the parts to pick, each `{ label: { en, ro }, default }`, where `default` is a key in `PARTS`;
+     - `slots`: the parts to pick, each `{ label: { en, ro }, default }`, where `default` is a key in `PARTS`. A motor slot may add `type: "dc"` or `type: "stepper"` to offer only that type;
      - `sensors`: at least two (the decision map has two axes), each `{ id, label, unit, scale }`. The `id` becomes an argument name in the exported Python;
      - `outputs`: each `{ id, label }`;
      - `dt` (seconds per control step) and `seconds` (length of a training run);

@@ -11,7 +11,7 @@ import { WORDS } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem("robotlab:" + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem("robotlab:" + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const PRESETS = ["balancer", "balancer-dc", "drone", "levitator"], GOAL = 150;
+const PRESETS = ["balancer", "balancer-dc", "drone", "levitator", "arm"], GOAL = 150;
 const LAYERS = ["", "4", "8", "16", "8,8"];
 
 let lang = store.get("lang") ?? (navigator.language?.startsWith("ro") ? "ro" : "en");
@@ -151,9 +151,9 @@ function paint() {
   $("p-exam").textContent = say(robot.id === "levitator" ? "examNone" : "examText"); $("map").setAttribute("aria-label", say("mapText"));
   const axes = (id, chosen) => $(id).replaceChildren(...robot.sensors.map((s, i) => el("option", { value: i, textContent: s.label[lang], selected: i === chosen })));
   axes("ax", 0); axes("ay", 1); ranges();
-  $("parts").replaceChildren(...Object.entries(robot.slots).map(([slot, { label, default: first }]) => {
+  $("parts").replaceChildren(...Object.entries(robot.slots).map(([slot, { label, default: first, type }]) => {
     const select = el("select", { id: "part-" + slot, onchange: () => { stopTraining(); trainer = null; picks[slot] = select.value; samples = null; const preset = presets.find((p) => p.robot === robot.id && JSON.stringify(p.picks) === JSON.stringify(picks)); preset ? load(preset) : newLife(); paint(); } });
-    select.append(...ofKind(PARTS[first].kind).map((id) => el("option", { value: id, textContent: PARTS[id].name, selected: id === picks[slot] })));
+    select.append(...ofKind(PARTS[first].kind, type).map((id) => el("option", { value: id, textContent: PARTS[id].name, selected: id === picks[slot] })));
     return el("label", {}, label[lang], select);
   }), (() => {
     const select = el("select", { id: "hidden", onchange: () => { stopTraining(); hidden = select.value ? select.value.split(",").map(Number) : []; startTraining(true); } });

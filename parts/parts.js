@@ -3,7 +3,7 @@
 export const SPREAD = { measured: 0.03, datasheet: 0.08, listing: 0.1, estimate: 0.25 };
 
 export const PARTS = {
-  // Motors that turn a wheel
+  // Motors that turn a wheel or a joint
   "nema17-42x34": { kind: "motor", type: "stepper", name: "NEMA 17 stepper, 1.5 A", mass: [230, "estimate"], torque: [0.28, "estimate"], rotor: [35, "estimate"], top: [45, "estimate"] },
   "nema17-small": { kind: "motor", type: "stepper", name: "NEMA 17 pancake stepper, 0.7 A", mass: [140, "estimate"], torque: [0.13, "estimate"], rotor: [18, "estimate"], top: [45, "estimate"] },
   "jgb37-520": { kind: "motor", type: "dc", name: "JGB37-520 gear motor, 12 V", mass: [150, "estimate"], kv: [832, "estimate"], ohms: [5, "estimate"], idle: [0.1, "estimate"], gear: [30, "listing"], efficiency: [0.7, "estimate"], rotor: [8, "estimate"] },
@@ -20,4 +20,5 @@ export const PARTS = {
   "blower-slow": { kind: "blower", name: "Slow blower", lag: [0.35, "estimate"], reserve: [1.35, "estimate"] },
 };
 
-export const ofKind = (kind) => Object.keys(PARTS).filter((id) => PARTS[id].kind === kind);
+/** Parts of one kind. A motor slot may also ask for one type of motor. */
+export const ofKind = (kind, type) => Object.keys(PARTS).filter((id) => PARTS[id].kind === kind && (!type || PARTS[id].type === type));

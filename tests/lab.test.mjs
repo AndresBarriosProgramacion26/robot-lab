@@ -11,6 +11,7 @@ import { random } from "../core/random.js";
 import { build, Episode, play } from "../core/sim.js";
 import { Trainer } from "../core/train.js";
 import { PARTS, SPREAD, ofKind } from "../parts/parts.js";
+import arm from "../robots/arm.js";
 import balancer from "../robots/balancer.js";
 import drone from "../robots/drone.js";
 import { ROBOTS } from "../robots/index.js";
@@ -31,7 +32,7 @@ test("every number on a part says where it comes from, and none is missing", () 
 });
 
 /** Every way of filling a robot's slots from the shelf. */
-const combinations = (robot) => Object.entries(robot.slots).reduce((all, [slot, s]) => all.flatMap((picks) => ofKind(PARTS[s.default].kind).map((id) => ({ ...picks, [slot]: id }))), [{}]);
+const combinations = (robot) => Object.entries(robot.slots).reduce((all, [slot, s]) => all.flatMap((picks) => ofKind(PARTS[s.default].kind, s.type).map((id) => ({ ...picks, [slot]: id }))), [{}]);
 const finite = (values) => Object.values(values).every((v) => typeof v === "boolean" || Number.isFinite(v));
 
 test("every combination of parts gives only finite numbers", () => {
@@ -123,6 +124,59 @@ test("a DC balancer at full voltage gets a real push out of the floor", () => {
   assert.ok(force > 4, `${force} N`);
 });
 
+// The arm as listed, worked out here from the shelf: its gear motor, and the joint with a 0.25 m beam of 40 g and a 70 g weight.
+const ARM = { motor: "jgb37-520", battery: "3x-18650" };
+const [KV, OHMS, IDLE, GEAR, EFFICIENCY, ROTOR] = ["kv", "ohms", "idle", "gear", "efficiency", "rotor"].map((f) => PARTS[ARM.motor][f][0]);
+const KT = 60 / (2 * Math.PI * KV), VOLTS = PARTS[ARM.battery].volts[0];
+const BEAM = 0.04, LOAD = 0.07, LENGTH = 0.25, INERTIA = (BEAM / 3 + LOAD) * LENGTH ** 2 + ROTOR * 1e-7 * GEAR ** 2;
+const armAt = (angle, speed = 0) => ({ angle, speed, mark: 0, next: 0, t: 0, hit: false });
+
+test("without friction, the motor and the push give the arm exactly the energy it gains", () => {
+  const r = { ...build(arm, ARM), idle: 0, efficiency: 1 }, s = armAt(-0.6), dt = 1e-4;
+  const height = (angle) => (BEAM / 2 + LOAD) * 9.81 * LENGTH * Math.sin(angle);
+  let work = 0, most = 0;
+  for (const [u, push] of [[0.6, 0], [0.2, 3], [-0.3, -2]]) {
+    for (let i = 0; i < 1000; i++) {             // 0.1 s
+      const { angle, speed } = s;
+      ({ ...arm, dt }).step(r, s, [u], push);
+      const torque = (GEAR * KT * (u * VOLTS - KT * GEAR * (speed + s.speed) / 2)) / OHMS;
+      work += torque * (s.angle - angle) + push * LENGTH * (Math.sin(s.angle) - Math.sin(angle));
+    }
+    const gained = 0.5 * INERTIA * s.speed ** 2 + height(s.angle) - height(-0.6);
+    most = Math.max(most, Math.abs(work));
+    assert.ok(!s.hit && Math.abs(gained - work) < 2e-3 * most, `u ${u}: gained ${gained} J, work ${work} J`);
+  }
+  assert.ok(most > 0.05, `${most} J is too little to tell`);
+});
+
+test("the friction of the arm's motor stops it, and never moves it", () => {
+  const r = { ...build(arm, ARM), moment: 0 };   // no gravity
+  const still = armAt(0.3);
+  for (let i = 0; i < 100; i++) arm.step(r, still, [0], 0);
+  assert.deepEqual([still.angle, still.speed], [0.3, 0]);
+  for (const start of [-2, 2]) {
+    const s = armAt(0, start);
+    for (let i = 0; i < 100; i++) {
+      const before = s.speed;
+      arm.step(r, s, [0], 0);
+      assert.ok(s.speed * start >= 0 && Math.abs(s.speed) <= Math.abs(before), `from ${start} rad/s: ${before} to ${s.speed}`);
+    }
+    assert.equal(s.speed, 0);
+  }
+});
+
+test("the arm's gearbox loses power whichever way it flows", () => {
+  const r = { ...build(arm, ARM), moment: 0 }, dt = 1e-7;
+  // [drive, speed, share of the shaft torque that reaches the joint]: the motor drives the arm, or the arm drives the motor.
+  for (const [u, speed, share] of [[0.5, 1, EFFICIENCY], [-0.5, -1, EFFICIENCY], [-0.5, 1, 1 / EFFICIENCY], [0.5, -1, 1 / EFFICIENCY], [0, 1, 1 / EFFICIENCY], [0, -1, 1 / EFFICIENCY]]) {
+    const s = armAt(0, speed);
+    ({ ...arm, dt }).step(r, s, [u], 0);
+    const shaft = (KT * (u * VOLTS - KT * GEAR * speed)) / OHMS - Math.sign(speed) * KT * IDLE;
+    const torque = (INERTIA * (s.speed - speed)) / dt;
+    assert.ok(Math.abs(torque / (shaft * GEAR * share) - 1) < 1e-5, `drive ${u} at ${speed} rad/s: ${torque / (shaft * GEAR)} of the shaft torque`);
+  }
+});
+
 test("observe clips where the sensor's limit says", () => {
   // The exported files clip with `limit`, so it has to be the number the simulator uses.
   for (const [robot, id, key, limit] of [[balancer, "travel", "turn", 1], [drone, "x", "x", 1.5], [drone, "z", "z", 1.5]]) {
@@ -165,7 +219,10 @@ test("every file in brains/ fits its robot and the shelf", () => {
     const { robot: id, picks, hidden, history } = brain(file.slice(0, -5)), robot = ROBOTS.find((r) => r.id === id);
     assert.ok(robot, `${file}: no robot ${id}`);
     assert.deepEqual(Object.keys(picks).sort(), Object.keys(robot.slots).sort(), file);
-    for (const [slot, part] of Object.entries(picks)) assert.equal(PARTS[part]?.kind, PARTS[robot.slots[slot].default].kind, `${file}: ${part}`);
+    for (const [slot, part] of Object.entries(picks)) {
+      const { default: first, type } = robot.slots[slot];
+      assert.ok(ofKind(PARTS[first].kind, type).includes(part), `${file}: ${part}`);
+    }
     const { length } = new Net([robot.sensors.length, ...hidden, robot.outputs.length]);
     assert.ok(history.length && history.every((h) => h.theta.length === length), file);
   }
