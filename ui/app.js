@@ -29,11 +29,12 @@ function newLife() { life = new Episode(robot, picks, 700_000_000 + seed++, { va
 
 function open(id) {
   stopTraining(); trainer = null;
+  const previousRobot = robot;
   robot = ROBOTS.find((r) => r.id === id) ?? ROBOTS[0];
   const saved = store.get("brain:" + robot.id), usable = saved && saved.history?.length && Object.keys(robot.slots).every((s) => PARTS[saved.picks?.[s]]) && fits(saved);
   load(usable ? saved : presets.find((p) => p.robot === robot.id) ?? untrained());
   $("size").max = robot.push.max; $("size").min = robot.push.step; $("size").step = robot.push.step; $("size").value = robot.push.start;
-  paint();
+  paint(robot !== previousRobot);
 }
 const weights = (layers) => new Net([robot.sensors.length, ...layers, robot.outputs.length]);
 // A brain saved before the robot's sensors or outputs changed would only give NaN.
@@ -143,14 +144,16 @@ function showFiles() {
 }
 
 // ---------- words and controls
-function paint() {
+function paint(resetAxes = false) {
   document.documentElement.lang = lang;
   $("lang").textContent = say("other"); $("about").textContent = robot.about[lang]; $("scene").setAttribute("aria-label", say("scene"));
   $("robots").replaceChildren(...ROBOTS.map((r) => { const b = el("button", { textContent: r.name[lang], onclick: () => { store.set("robot", r.id); open(r.id); } }); b.setAttribute("aria-pressed", r === robot); return b; }));
   for (const [id, key] of [["slow", "slow"], ["left", robot.push.vertical ? "down" : "left"], ["right", robot.push.vertical ? "up" : "right"], ["other", "another"], ["h-rely", "rely"], ["p-rely", "relyText"], ["h-map", "map"], ["p-map", "mapText"], ["h-exam", "exam"], ["h-parts", "parts"], ["p-parts", "partsText"], ["h-out", "out"], ["copy", "copy"], ["save", "save"]]) $(id).textContent = say(key);
   $("p-exam").textContent = say(robot.id === "levitator" ? "examNone" : "examText"); $("map").setAttribute("aria-label", say("mapText"));
   const axes = (id, chosen) => $(id).replaceChildren(...robot.sensors.map((s, i) => el("option", { value: i, textContent: s.label[lang], selected: i === chosen })));
-  axes("ax", 0); axes("ay", 1); ranges();
+  axes("ax", resetAxes ? 0 : $("ax").selectedIndex);
+  axes("ay", resetAxes ? 1 : $("ay").selectedIndex);
+  ranges();
   $("parts").replaceChildren(...Object.entries(robot.slots).map(([slot, { label, default: first, type }]) => {
     const select = el("select", { id: "part-" + slot, onchange: () => { stopTraining(); trainer = null; picks[slot] = select.value; samples = null; const preset = presets.find((p) => p.robot === robot.id && JSON.stringify(p.picks) === JSON.stringify(picks)); preset ? load(preset) : newLife(); paint(); } });
     select.append(...ofKind(PARTS[first].kind, type).map((id) => el("option", { value: id, textContent: PARTS[id].name, selected: id === picks[slot] })));
