@@ -82,10 +82,11 @@ A gear motor listing usually gives the output speed and the stall current, not `
 
 The tests keep the same list of fields (`FIELDS` in `tests/lab.test.mjs`). A new kind of part goes in this table and in that list.
 
-Two limits of the simulator today:
+Three limits of the simulator today:
 
 - **Batteries:** the voltage changes only the arm and the balancing robot with DC motors. It changes neither the thrust of a rotor nor the top speed of a stepper motor.
 - **Blowers:** `robots/levitator.js` never asks for more than 1.35 times the holding speed, so a `reserve` above 1.35 changes nothing.
+- **Gear motors:** the gearbox loss is applied to the motor's torque but not to the torque that speeds up its own rotor. On the arm this makes the inertia the motor feels about 4 to 5% wrong.
 
 ## Example: add a stepper motor
 
