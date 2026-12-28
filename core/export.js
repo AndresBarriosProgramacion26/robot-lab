@@ -6,21 +6,26 @@ function layers(net, theta) {
   return net.sizes.slice(1).map((n, k) => ({ inputs: net.sizes[k], outputs: n, rows: Array.from({ length: n }, (_, j) => Array.from({ length: net.sizes[k] + 1 }, (_, i) => net.weight(theta, k, i, j))) }));
 }
 
+const words = (facts) => `${facts.label.en}${facts.unit ? `, ${facts.unit}` : ""}${facts.note ? `. ${facts.note}` : ""}`;
+
 export function toC(robot, net, theta) {
   const parts = layers(net, theta), widest = Math.max(...net.sizes);
+  // The same clipping the simulator does before the network sees a sensor.
+  const clips = robot.sensors.map((s, i) => (s.limit ? `\n  a[${i}] = fmaxf(${num(-s.limit)}f, fminf(${num(s.limit)}f, x[${i}])) * scale[${i}];` : "")).join("");
   return `// ${robot.name.en}: a neural network from Robot Lab. ${NOTE}
 #pragma once
 #include <math.h>
 
 // Fill x with raw sensor values, in this order:
-${robot.sensors.map((s, i) => `//   x[${i}]  ${s.label.en}${s.unit ? `, ${s.unit}` : ""}`).join("\n")}
-// After the call, y holds a command from -1 to 1 for: ${robot.outputs.map((o) => o.label.en).join(", ")}.
+${robot.sensors.map((s, i) => `//   x[${i}]  ${words(s)}`).join("\n")}
+// After the call, y holds commands from -1 to 1:
+${robot.outputs.map((o, i) => `//   y[${i}]  ${words(o)}`).join("\n")}
 // Call it ${Math.round(1 / robot.dt)} times a second.
 static inline void policy(const float x[${net.sizes[0]}], float y[${net.sizes.at(-1)}]) {
   static const float scale[${net.sizes[0]}] = {${robot.sensors.map((s) => `${num(s.scale)}f`).join(", ")}};
 ${parts.map((p, k) => `  static const float w${k}[${p.outputs}][${p.inputs + 1}] = {${p.rows.map((r) => `\n    {${r.map((v) => `${num(v)}f`).join(", ")}}`).join(",")}};`).join("\n")}
   float a[${widest}], b[${widest}];
-  for (int i = 0; i < ${net.sizes[0]}; i++) a[i] = x[i] * scale[i];
+  for (int i = 0; i < ${net.sizes[0]}; i++) a[i] = x[i] * scale[i];${clips}
 ${parts.map((p, k) => `  for (int j = 0; j < ${p.outputs}; j++) {
     float sum = w${k}[j][${p.inputs}];
     for (int i = 0; i < ${p.inputs}; i++) sum += w${k}[j][i] * a[i];
@@ -52,11 +57,15 @@ ${NOTE}
 import math
 
 SCALE = [${robot.sensors.map((s) => num(s.scale)).join(", ")}]
+LIMIT = [${robot.sensors.map((s) => (s.limit ? num(s.limit) : "math.inf")).join(", ")}]  # raw readings are clipped to this, as in the simulator
 ${pyNet(net, theta)}
 
 def policy(${robot.sensors.map((s) => s.id).join(", ")}):
-    """Takes raw sensor values and returns ${robot.outputs.map((o) => o.id).join(", ")}, each from -1 to 1. Call it ${Math.round(1 / robot.dt)} times a second."""
+    """Takes raw sensor values and returns ${robot.outputs.map((o) => o.id).join(", ")}, each from -1 to 1. Call it ${Math.round(1 / robot.dt)} times a second.
+
+${[...robot.sensors, ...robot.outputs].map((f) => `    ${f.id}: ${words(f)}`).join("\n")}
+    """
     raw = [${robot.sensors.map((s) => s.id).join(", ")}]
-    return network([v * s for v, s in zip(raw, SCALE)])
+    return network([max(-m, min(m, v)) * s for v, s, m in zip(raw, SCALE, LIMIT)])
 `;
 }

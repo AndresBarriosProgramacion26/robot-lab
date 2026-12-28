@@ -5,6 +5,7 @@ import { Episode } from "../core/sim.js";
 import { Trainer } from "../core/train.js";
 import { exam } from "../core/exam.js";
 import { toC, toPython } from "../core/export.js";
+import { random } from "../core/random.js";
 import { Scene } from "./scene.js";
 import { WORDS } from "./words.js";
 
@@ -24,15 +25,22 @@ const signature = () => JSON.stringify([picks, hidden]);
 
 function setBrain(entries, at = entries.length - 1) { history = entries; age = at; trainedFor = signature(); samples = null; }
 function makeNet() { net = new Net([robot.sensors.length, ...hidden, robot.outputs.length]); off.clear(); picked = null; }
-function newLife() { life = new Episode(robot, picks, 700_000_000 + seed++, { varied: true }); fallen = 0; }
+function newLife() { life = new Episode(robot, picks, 700_000_000 + seed++, { varied: true }); fallen = 0; if (notice) { notice = ""; tell(); } }
 
 function open(id) {
   stopTraining(); trainer = null;
   robot = ROBOTS.find((r) => r.id === id) ?? ROBOTS[0];
-  const saved = store.get("brain:" + robot.id), usable = saved && saved.history?.length && Object.keys(robot.slots).every((s) => PARTS[saved.picks?.[s]]);
-  load(usable ? saved : presets.find((p) => p.robot === robot.id));
+  const saved = store.get("brain:" + robot.id), usable = saved && saved.history?.length && Object.keys(robot.slots).every((s) => PARTS[saved.picks?.[s]]) && fits(saved);
+  load(usable ? saved : presets.find((p) => p.robot === robot.id) ?? untrained());
   $("size").max = robot.push.max; $("size").min = robot.push.step; $("size").step = robot.push.step; $("size").value = robot.push.start;
   paint();
+}
+const weights = (layers) => new Net([robot.sensors.length, ...layers, robot.outputs.length]);
+// A brain saved before the robot's sensors or outputs changed would only give NaN.
+function fits(brain) { return Array.isArray(brain.hidden) && brain.history.every((h) => h.theta?.length === weights(brain.hidden).length); }
+function untrained() {
+  const first = Object.fromEntries(Object.entries(robot.slots).map(([slot, s]) => [slot, s.default]));
+  return { picks: first, hidden: [8], history: [{ generation: 0, theta: weights([8]).start(random(1)), score: 0 }] };
 }
 function load(brain) { picks = { ...brain.picks }; hidden = [...brain.hidden]; makeNet(); setBrain(brain.history); newLife(); }
 
@@ -41,6 +49,7 @@ function stopTraining() {
   if (!training) return;
   training = false;
   setBrain(trainer.history, trainer.best.generation);
+  if (!trainer.best.generation) return;             // nothing learnt yet: keep the brain saved before
   const keep = trainer.history.filter((h) => h.generation <= trainer.best.generation), step = Math.max(1, Math.floor(keep.length / 14));
   store.set("brain:" + robot.id, { robot: robot.id, picks, hidden, history: keep.filter((h, i) => i % step === 0 || h === trainer.best).map((h) => ({ ...h, theta: Array.from(h.theta) })) });
 }
@@ -60,9 +69,9 @@ function tell() {
   $("cut").hidden = picked === null;
   if (picked === null) { $("told").textContent = notice || (training ? say("training", trainer.directions * 2 * trainer.robots) : say("hint")); return; }
   $("cut").textContent = say(off.has(picked) ? "mend" : "cut");
-  samples ??= record();
   const l = net.at.findLastIndex((a) => a <= picked && a < net.out.length), layer = Math.min(l, net.sizes.length - 1), i = picked - net.at[layer];
   if (layer === 0) { const s = robot.sensors[i]; $("told").textContent = say("sensor", s.label[lang], ((life.seen?.[i] ?? 0) / s.scale).toFixed(2), s.unit); return; }
+  samples ??= record();
   const pull = Array.from({ length: net.sizes[layer - 1] }, (_, a) => ({ a, size: Math.abs(net.weight(theta(), layer - 1, a, i)) * samples[net.at[layer - 1] + a] })).sort((p, q) => q.size - p.size);
   const total = pull.reduce((s, p) => s + p.size, 0) || 1;
   const hears = pull.slice(0, 2).map((p) => `${nameOf(layer - 1, p.a)} (${Math.round((100 * p.size) / total)}%)`).join(", ");
@@ -79,9 +88,9 @@ const rest = () => new Promise((r) => setTimeout(r, 0));
 async function test() {
   const mine = ++ask, own = new Net(net.sizes), t = theta(), cut = [...off], cancelled = () => mine !== ask;
   const options = { pause: rest, cancelled };
+  scores = {}; relied = {}; bars();                  // the old results belong to another brain
   await new Promise((r) => setTimeout(r, 250));
   if (cancelled() || training) return;
-  scores = {}; relied = {}; bars();
   for (let k = 1; k <= 6; k++) { const push = (robot.push.max * k) / 6, r = await exam(robot, picks, own, t, push, { ...options, off: cut }); if (r === null) return; scores[k] = r; bars(); }
   for (let s = -1; s < robot.sensors.length; s++) { const r = await exam(robot, picks, own, t, robot.push.start, { ...options, off: s < 0 ? cut : [...cut, s] }); if (r === null) return; relied[s] = r; bars(); }
 }
@@ -118,7 +127,7 @@ function drawMap() {
   }
   if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
   c.setTransform(d, 0, 0, d, 0, 0); c.drawImage(mapImage, 0, 0, w, h);
-  c.strokeStyle = "#1a181455"; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke();
+  c.strokeStyle = "#1a181455"; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke();
   if (life.seen) { const x = (Math.max(-1, Math.min(1, life.seen[a])) + 1) / 2 * w, y = (1 - Math.max(-1, Math.min(1, life.seen[b]))) / 2 * h; c.fillStyle = "#ffcb2e"; c.strokeStyle = "#1a1814"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.stroke(); }
 }
 
@@ -143,7 +152,7 @@ function paint() {
   const axes = (id, chosen) => $(id).replaceChildren(...robot.sensors.map((s, i) => el("option", { value: i, textContent: s.label[lang], selected: i === chosen })));
   axes("ax", 0); axes("ay", 1); ranges();
   $("parts").replaceChildren(...Object.entries(robot.slots).map(([slot, { label, default: first }]) => {
-    const select = el("select", { id: "part-" + slot, onchange: () => { stopTraining(); trainer = null; picks[slot] = select.value; const preset = presets.find((p) => p.robot === robot.id && JSON.stringify(p.picks) === JSON.stringify(picks)); preset ? load(preset) : newLife(); paint(); } });
+    const select = el("select", { id: "part-" + slot, onchange: () => { stopTraining(); trainer = null; picks[slot] = select.value; samples = null; const preset = presets.find((p) => p.robot === robot.id && JSON.stringify(p.picks) === JSON.stringify(picks)); preset ? load(preset) : newLife(); paint(); } });
     select.append(...ofKind(PARTS[first].kind).map((id) => el("option", { value: id, textContent: PARTS[id].name, selected: id === picks[slot] })));
     return el("label", {}, label[lang], select);
   }), (() => {
@@ -191,8 +200,8 @@ $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("c
   if (claude?.use) {
     const downloads = await claude.use("downloads");
     if (!downloads) return;
-    $("save").onclick = async () => { const [name, make] = files()[file]; try { await downloads.save({ filename: name, data: make() }); } catch { /* the viewer said no */ } };
-  } else $("save").onclick = () => { const [name, make] = files()[file], a = el("a", { download: name, href: URL.createObjectURL(new Blob([make()])) }); a.click(); };
+    $("save").onclick = async () => { try { await downloads.save({ filename: files()[file][0], data: $("code").textContent }); } catch { /* the viewer said no */ } };
+  } else $("save").onclick = () => { const a = el("a", { download: files()[file][0], href: URL.createObjectURL(new Blob([$("code").textContent])) }); a.click(); };
   $("save").hidden = false;
 })();
 
@@ -207,12 +216,12 @@ function frame(now) {
       if (trainer.generation >= trainer.goal) { stopTraining(); paint(); }
     }
   }
+  net.off.fill(0); for (const k of off) net.off[k] = 1;   // also while paused, so a cut shows at once
   if (playing) {
     owed += passed * (slow ? 0.15 : 1);
-    net.off.fill(0); for (const k of off) net.off[k] = 1;
     while (owed >= robot.dt) {
       owed -= robot.dt;
-      if (fallen) { if ((fallen -= robot.dt) <= 0) { newLife(); notice = ""; tell(); } continue; }
+      if (fallen) { if ((fallen -= robot.dt) <= 0) newLife(); continue; }
       robot.live?.(life.state, life.rng);
       if (!life.step(net, theta())) { fallen = training ? 0.35 : 1.2; if (!training) { notice = say("fell"); tell(); } }
     }

@@ -1,5 +1,5 @@
 // A drone seen from the side. It must stay at its mark. x right, z up, in metres.
-const G = 9.81;
+const G = 9.81, REACH = 1.5;
 
 export default {
   id: "drone",
@@ -7,21 +7,25 @@ export default {
   about: { en: "It has to tilt to move sideways, and it must not tip over doing it.", ro: "Ca să se miște lateral trebuie să se încline, fără să se răstoarne." },
   slots: { rotor: { label: { en: "Motors with propellers (4)", ro: "Motoare cu elice (4)" }, default: "2207-5in" }, battery: { label: { en: "Battery", ro: "Baterie" }, default: "lipo-4s-1500" } },
   sensors: [
-    { id: "x", label: { en: "Sideways offset", ro: "Abatere laterală" }, unit: "m", scale: 1 },
-    { id: "z", label: { en: "Height offset", ro: "Abatere pe înălțime" }, unit: "m", scale: 1 },
+    { id: "x", label: { en: "Sideways offset", ro: "Abatere laterală" }, unit: "m", scale: 1, limit: REACH },
+    { id: "z", label: { en: "Height offset", ro: "Abatere pe înălțime" }, unit: "m", scale: 1, limit: REACH },
     { id: "vx", label: { en: "Sideways speed", ro: "Viteză laterală" }, unit: "m/s", scale: 0.5 },
     { id: "vz", label: { en: "Climb speed", ro: "Viteză verticală" }, unit: "m/s", scale: 0.5 },
     { id: "tilt", label: { en: "Tilt", ro: "Înclinare" }, unit: "rad", scale: 2 },
     { id: "spin", label: { en: "Tilt speed", ro: "Viteza înclinării" }, unit: "rad/s", scale: 0.2 },
   ],
-  outputs: [{ id: "lift", label: { en: "Lift", ro: "Ridică" } }, { id: "roll", label: { en: "Tilt", ro: "Înclină" } }],
+  outputs: [
+    { id: "lift", label: { en: "Lift", ro: "Ridică" }, note: "Base throttle = hover * (1 + 0.8 * lift), from 0 to 1, where hover is the throttle that just holds the drone." },
+    { id: "roll", label: { en: "Tilt", ro: "Înclină" }, note: "1 = 12% of full throttle more on the left pair and less on the right, which tilts the drone to the right." },
+  ],
   dt: 0.01, seconds: 6, push: { train: [2, 14], max: 24, step: 2, start: 12, unit: "N" },
 
-  make({ spec, vary, off, delay }) {
+  make({ spec, vary, off, part, delay }) {
     const mass = vary(0.26, 0.2) + spec("battery", "mass") / 1000 + 4 * spec("rotor", "mass") / 1000, arm = 0.11;
     const thrust = spec("rotor", "thrust") * 2;                       // two rotors on each side
-    const listed = 0.26 + 0.175 + 0.152;
-    return { mass, arm, thrust, inertia: vary(mass * 0.0065, 0.25), lag: spec("rotor", "lag"), hover: Math.min(0.8, (listed * G) / (2 * 2 * 11)), uneven: off(0.04), delay: Math.min(delay, 2), noise: 0.01 };
+    // Hover throttle of the picked parts as listed, without variation.
+    const listed = 0.26 + part("battery").mass[0] / 1000 + (4 * part("rotor").mass[0]) / 1000;
+    return { mass, arm, thrust, inertia: vary(mass * 0.0065, 0.25), lag: spec("rotor", "lag"), hover: Math.min(0.8, (listed * G) / (4 * part("rotor").thrust[0])), uneven: off(0.04), delay: Math.min(delay, 2), noise: 0.01 };
   },
   reset: (r, rng) => ({ x: rng.between(-0.6, 0.6), z: rng.between(-0.5, 0.5), vx: 0, vz: 0, tilt: rng.between(-0.2, 0.2), spin: 0, left: r.hover, right: r.hover }),
   observe: (r, s, rng) => {
@@ -61,5 +65,5 @@ export default {
     return { sensors: Array(6).fill(at(0, -14)), outputs: [at(-a, 0), at(a, 0)], push: [X, Y] };
   },
 };
-const clip = (v) => Math.max(-1.5, Math.min(1.5, v));
+const clip = (v) => Math.max(-REACH, Math.min(REACH, v));
 const clamp = (v) => Math.max(0, Math.min(1, v));

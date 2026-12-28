@@ -1,5 +1,5 @@
 // A tower on two wheels. Side view: x forward in metres, lean in radians, positive forward.
-const G = 9.81;
+const G = 9.81, TRAVEL = 1;
 
 export default {
   id: "balancer",
@@ -9,10 +9,10 @@ export default {
   sensors: [
     { id: "lean", label: { en: "Lean", ro: "Înclinare" }, unit: "rad", scale: 5 },
     { id: "lean_rate", label: { en: "Lean speed", ro: "Viteza înclinării" }, unit: "rad/s", scale: 0.5 },
-    { id: "wheel_speed", label: { en: "Wheel speed", ro: "Viteza roților" }, unit: "rad/s", scale: 0.05 },
-    { id: "travel", label: { en: "Distance from start", ro: "Distanța de la start" }, unit: "m", scale: 1 },
+    { id: "wheel_speed", label: { en: "Wheel speed", ro: "Viteza roților" }, unit: "rad/s", scale: 0.05, note: "Stepper motors: the speed you are commanding (drive added up over time). DC motors: measured wheel speed relative to the body. Positive is forward." },
+    { id: "travel", label: { en: "Distance from start", ro: "Distanța de la start" }, unit: "m", scale: 1, limit: TRAVEL, note: "From the wheels: how far they have turned relative to the body (radians) times their radius, 0.0325 m. Starts at 0, positive is forward." },
   ],
-  outputs: [{ id: "drive", label: { en: "Wheels", ro: "Roți" } }],
+  outputs: [{ id: "drive", label: { en: "Wheels", ro: "Roți" }, note: "Positive is forward. Stepper motors: change of the wheel speed, 1 = 400 rad/s^2, up to the top speed of the motor. DC motors: share of the battery voltage." }],
   dt: 0.005, seconds: 5, examSeconds: 20, push: { train: [1, 6], max: 15, step: 1, start: 6, unit: "N" },
 
   make({ spec, vary, off, part, delay }) {
@@ -27,7 +27,9 @@ export default {
     const radius = 0.0325, wheels = 2 * vary(0.038, 0.25);
     const gear = stepper ? 1 : spec("motor", "gear");
     const body = { mass, height, inertia, radius, wheels, stepper, delay, grip: vary(0.9, 0.25), bias: off(0.02), angleNoise: vary(0.004, 0.25), gyroNoise: vary(0.01, 0.25) };
-    body.wheelInertia = 0.5 * wheels * radius ** 2 + 2 * spec("motor", "rotor") * 1e-7 * gear ** 2;
+    body.wheelInertia = 0.5 * wheels * radius ** 2;
+    // The motors sit on the body, so their rotors turn at (v / radius - rate), times the gear: this couples lean and travel.
+    body.rotors = 2 * spec("motor", "rotor") * 1e-7 * gear ** 2;
     if (stepper) Object.assign(body, { torque: spec("motor", "torque"), top: spec("motor", "top") });
     else Object.assign(body, { gear, kt: 60 / (2 * Math.PI * spec("motor", "kv")), ohms: spec("motor", "ohms"), idle: spec("motor", "idle"), efficiency: spec("motor", "efficiency"), volts: spec("battery", "volts") });
     return body;
@@ -39,7 +41,7 @@ export default {
     (s.lean + r.bias + rng.normal() * r.angleNoise) * 5,
     (s.rate + rng.normal() * r.gyroNoise) * 0.5,
     (r.stepper ? s.speed : s.wheel) * 0.05,
-    Math.max(-1, Math.min(1, s.turn * r.radius)),
+    Math.max(-TRAVEL, Math.min(TRAVEL, s.turn * r.radius)),
   ],
 
   step(r, s, [u], push) {
@@ -53,19 +55,22 @@ export default {
         const limit = r.torque * Math.max(0.15, 1 - Math.abs(s.speed) / (r.top * 1.4));
         torque = 2 * Math.max(-limit, Math.min(limit, 0.05 * (s.speed - relative)));
       } else {
-        const amps = (u * r.volts - relative * r.gear * r.kt) / r.ohms;
-        const useful = Math.sign(amps) * Math.max(0, Math.abs(amps) - r.idle);
-        torque = 2 * useful * r.kt * r.gear * r.efficiency;
+        // The motor's own friction (idle current) opposes the turning. The gearbox loses power whichever way it flows.
+        const shaft = r.kt * ((u * r.volts - relative * r.gear * r.kt) / r.ohms - r.idle * Math.tanh(relative * 2));
+        torque = 2 * shaft * r.gear * (shaft * relative >= 0 ? r.efficiency : 1 / r.efficiency);
       }
-      const slip = r.grip * total * G * r.radius;
-      torque = Math.max(-slip, Math.min(slip, torque));
-      const c = Math.cos(s.lean), k = r.mass * r.height * c;
-      const a = total + r.wheelInertia / r.radius ** 2, d = r.inertia + r.mass * r.height ** 2;
-      const f = torque / r.radius + push + r.mass * r.height * Math.sin(s.lean) * s.rate ** 2;
-      const m = r.mass * G * r.height * Math.sin(s.lean) - torque + push * r.height * c;
-      const det = a * d - k * k;
-      s.v += ((d * f - k * m) / det) * dt;
-      s.rate += ((a * m - k * f) / det) * dt;
+      const sin = Math.sin(s.lean), cos = Math.cos(s.lean), arm = r.mass * r.height, k = arm * cos - r.rotors / r.radius;
+      const a = total + (r.wheelInertia + r.rotors) / r.radius ** 2, d = r.inertia + arm * r.height + r.rotors, det = a * d - k * k;
+      const swing = arm * sin * s.rate ** 2, moment = arm * G * sin + push * r.height * cos;
+      // Both accelerations for a motor torque t, and the force the floor then gives the wheels.
+      const forward = (t) => (d * (t / r.radius + push + swing) - k * (moment - t)) / det;
+      const tipping = (t) => (a * (moment - t) - k * (t / r.radius + push + swing)) / det;
+      const ground = (t) => total * forward(t) + arm * cos * tipping(t) - swing - push;
+      // Grip limits that force. It grows in a straight line with the torque, so it limits the torque, only ever towards zero.
+      const free = ground(0), slope = ground(1) - free, most = r.grip * total * G;
+      torque = Math.max(Math.min(0, (-most - free) / slope), Math.min(Math.max(0, (most - free) / slope), torque));
+      s.v += forward(torque) * dt;
+      s.rate += tipping(torque) * dt;
       s.x += s.v * dt;
       s.lean += s.rate * dt;
       s.turn += (s.v / r.radius - s.rate) * dt;

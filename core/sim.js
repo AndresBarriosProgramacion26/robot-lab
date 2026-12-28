@@ -23,7 +23,8 @@ export class Episode {
     if (push !== null) { this.pushAt = this.rng.between(1.5, 3); this.pushSize = push * this.rng.sign(); }
   }
 
-  shove(size) { this.push = size; this.pushUntil = this.time + 0.1; }
+  // A push lasts 0.1 s. Half a step less, so that rounding in `time` cannot add one more step.
+  shove(size) { this.push = size; this.pushUntil = this.time + 0.1 - this.robot.dt / 2; }
 
   /** Runs one control step and returns false once the robot has failed. */
   step(net, theta) {

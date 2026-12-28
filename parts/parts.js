@@ -8,9 +8,10 @@ export const PARTS = {
   "nema17-small": { kind: "motor", type: "stepper", name: "NEMA 17 pancake stepper, 0.7 A", mass: [140, "estimate"], torque: [0.13, "estimate"], rotor: [18, "estimate"], top: [45, "estimate"] },
   "jgb37-520": { kind: "motor", type: "dc", name: "JGB37-520 gear motor, 12 V", mass: [150, "estimate"], kv: [832, "estimate"], ohms: [5, "estimate"], idle: [0.1, "estimate"], gear: [30, "listing"], efficiency: [0.7, "estimate"], rotor: [8, "estimate"] },
   // Batteries
-  "3x-18650": { kind: "battery", name: "3 x Samsung 25R cells, 11.1 V", mass: [135, "datasheet"], volts: [11.1, "datasheet"] },
-  "lipo-3s-1300": { kind: "battery", name: "3S LiPo, 1300 mAh", mass: [115, "estimate"], volts: [11.1, "datasheet"] },
-  "lipo-4s-1500": { kind: "battery", name: "4S LiPo, 1500 mAh", mass: [175, "estimate"], volts: [14.8, "datasheet"] },
+  // 3.6 V and at most 45 g per cell, https://lygte-info.dk/review/batteries2012/Samsung%20INR18650-25R%202500mAh%20(Green)%20UK.html
+  "3x-18650": { kind: "battery", name: "3 x Samsung 25R cells, 10.8 V", mass: [135, "listing"], volts: [10.8, "listing"] },
+  "lipo-3s-1300": { kind: "battery", name: "3S LiPo, 1300 mAh", mass: [115, "estimate"], volts: [11.1, "estimate"] },
+  "lipo-4s-1500": { kind: "battery", name: "4S LiPo, 1500 mAh", mass: [175, "estimate"], volts: [14.8, "estimate"] },
   // Motors with a propeller
   "2207-5in": { kind: "rotor", name: "2207 motor, 5 inch propeller", mass: [38, "estimate"], thrust: [11, "estimate"], lag: [0.04, "estimate"] },
   "1404-3in": { kind: "rotor", name: "1404 motor, 3 inch propeller", mass: [15, "estimate"], thrust: [3.6, "estimate"], lag: [0.03, "estimate"] },

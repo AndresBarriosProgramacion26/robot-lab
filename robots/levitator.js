@@ -7,11 +7,11 @@ export default {
   about: { en: "A blower holds a ball at a mark that keeps moving. Air answers late.", ro: "O suflantă ține bila la un reper care se tot mută. Aerul răspunde cu întârziere." },
   slots: { blower: { label: { en: "Blower", ro: "Suflantă" }, default: "blower-slow" } },
   sensors: [
-    { id: "error", label: { en: "Distance to mark", ro: "Distanța până la reper" }, unit: "m", scale: 4 },
+    { id: "error", label: { en: "Distance to mark", ro: "Distanța până la reper" }, unit: "m", scale: 4, note: "Height of the mark minus height of the ball: positive when the ball is below the mark." },
     { id: "speed", label: { en: "Ball speed", ro: "Viteza bilei" }, unit: "m/s", scale: 1 },
-    { id: "air", label: { en: "Blower speed", ro: "Turația suflantei" }, unit: "", scale: 4 },
+    { id: "air", label: { en: "Blower speed", ro: "Turația suflantei" }, unit: "", scale: 4, note: "0 = the speed that just holds the ball, 0.1 = 10% faster." },
   ],
-  outputs: [{ id: "blow", label: { en: "Blower", ro: "Suflantă" } }],
+  outputs: [{ id: "blow", label: { en: "Blower", ro: "Suflantă" }, note: "Speed to ask of the blower = holding speed * (1 + 0.35 * blow)." }],
   dt: 0.02, seconds: 8, push: { train: [0, 20], max: 60, step: 5, start: 20, vertical: true, unit: "m/s²" },
 
   make: ({ spec, vary, off, delay }) => ({ lag: spec("blower", "lag"), reserve: spec("blower", "reserve"), air: vary(9.5, 0.1), offset: off(0.06), noise: 0.004, delay: Math.min(delay, 2) }),
