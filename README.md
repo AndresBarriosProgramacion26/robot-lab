@@ -2,7 +2,11 @@
 
 Pick the parts, train a small neural network in seconds, and watch every neuron while it drives the robot.
 
-Open it: first download the project (**Code**, then **Download ZIP**, and unzip it) or clone it. On Windows, double-click `porneste.bat`, which needs Python 3. Elsewhere, run `python -m http.server 8000` (or `python3`) in the project folder and go to http://localhost:8000. Opening `index.html` directly does not work.
+**[Try it in the browser](https://luciancristianghita.github.io/robot-lab/)**, with nothing to install.
+
+[![The balancing robot wired to its neural network, with buttons to train it and push it](docs/robot-lab.png)](https://luciancristianghita.github.io/robot-lab/)
+
+To run it on your computer, first download the project (**Code**, then **Download ZIP**, and unzip it) or clone it. On Windows, double-click `porneste.bat`, which needs Python 3. Elsewhere, run `python -m http.server 8000` (or `python3`) in the project folder and go to http://localhost:8000. Opening `index.html` directly does not work.
 
 ## What it does
 - **Four robots:** a balancing robot, a drone, a ball held up by air and an arm with one joint. Each is one file in `robots/`.
