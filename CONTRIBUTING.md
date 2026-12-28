@@ -73,7 +73,9 @@ Every part has a `kind` and a `name`. A motor also has a `type`: `"stepper"` or 
 | `battery` | `mass` | g | The whole pack |
 | | `volts` | V | Pack voltage |
 | `rotor` | `mass` | g | One motor with its propeller |
-| | `thrust` | N | Thrust of one motor with its propeller at full throttle |
+| | `thrust` | N | Thrust of one motor with its propeller at full throttle, on a supply of `volts` |
+| | `volts` | V | Voltage at which `thrust` is given |
+| | `drop` | 0 to 1 | Share of `volts` lost in the winding resistance at full throttle (0.1 means 10%) |
 | | `lag` | s | Time constant: how late the thrust follows the command |
 | `blower` | `lag` | s | Time constant of the blower speeding up or slowing down |
 | | `reserve` | ratio | Top blower speed divided by the speed that just holds the ball |
@@ -84,7 +86,8 @@ The tests keep the same list of fields (`FIELDS` in `tests/lab.test.mjs`). A new
 
 Three limits of the simulator today:
 
-- **Batteries:** the voltage changes only the arm and the balancing robot with DC motors. It changes neither the thrust of a rotor nor the top speed of a stepper motor.
+- **Batteries:** the voltage changes the thrust of the drone's rotors, the arm and the balancing robot with DC motors. It does not change the top speed of a stepper motor.
+- **Rotors:** for another voltage the drone treats the motor as a DC motor in steady state: `v = (1 - drop) r + drop r²`, where `v` is battery `volts` over rotor `volts`, `r` is the share of the propeller speed and thrust goes with `r²`. It ignores the no-load current and the sag of the battery, and it uses both `volts` and `drop` as listed: only `thrust` varies from robot to robot.
 - **Blowers:** `robots/levitator.js` never asks for more than 1.35 times the holding speed, so a `reserve` above 1.35 changes nothing.
 - **Gear motors:** the gearbox loss is applied to the motor's torque but not to the torque that speeds up its own rotor. On the arm this makes the inertia the motor feels about 4 to 5% wrong.
 

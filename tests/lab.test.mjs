@@ -21,7 +21,7 @@ const brain = (name) => JSON.parse(readFileSync(new URL(`../brains/${name}.json`
 const has = (command) => { try { execFileSync(command, ["--version"], { stdio: "ignore" }); return true; } catch { return false; } };
 
 // The number fields of each kind of part (a motor: of each type). CONTRIBUTING.md has the same table.
-const FIELDS = { stepper: ["mass", "torque", "rotor", "top"], dc: ["mass", "kv", "ohms", "idle", "gear", "efficiency", "rotor"], battery: ["mass", "volts"], rotor: ["mass", "thrust", "lag"], blower: ["lag", "reserve"] };
+const FIELDS = { stepper: ["mass", "torque", "rotor", "top"], dc: ["mass", "kv", "ohms", "idle", "gear", "efficiency", "rotor"], battery: ["mass", "volts"], rotor: ["mass", "thrust", "volts", "drop", "lag"], blower: ["lag", "reserve"] };
 
 test("every number on a part says where it comes from, and none is missing", () => {
   for (const [id, { kind, type, name, ...specs }] of Object.entries(PARTS)) {
@@ -55,6 +55,33 @@ test("a drone with any rotor and battery hovers when told nothing", () => {
     state.z = state.vz = 0;
     second();
     assert.ok(Math.abs(state.vz) < 1e-6 && Math.abs(state.z) < 1e-6, `${picks.rotor} ${picks.battery}: climbs at ${state.vz} m/s`);
+  }
+});
+
+// Worked out outside the code, from v = (1 - f) r + f r^2 with f = 0.1 (5 inch) and 0.15 (3 inch), and thrust going with
+// r^2. For each rotor and battery: thrust of two rotors in N, and the throttle that holds the drone as listed.
+const POWERED = [
+  ["2207-5in", "lipo-4s-1500", 22, 0.130874318],
+  ["2207-5in", "lipo-3s-1300", 12.970278, 0.199296800],
+  ["2207-5in", "3x-18650", 12.327260, 0.217650563],
+  ["1404-3in", "lipo-4s-1500", 7.2, 0.337218750],
+  ["1404-3in", "lipo-3s-1300", 4.336427, 0.492035289],
+  ["1404-3in", "3x-18650", 4.129216, 0.540483962],
+];
+const close = (got, want, what) => assert.ok(Math.abs(got / want - 1) < 1e-6, `${what}: ${got}, not ${want}`);
+
+test("the voltage of the battery changes the thrust of the drone's rotors", () => {
+  for (const [rotor, battery, thrust, hover] of POWERED) {
+    const body = build(drone, { rotor, battery });
+    close(body.thrust, thrust, `thrust of ${rotor} ${battery}`);
+    close(body.hover, hover, `hover of ${rotor} ${battery}`);
+  }
+  // 4S against 3S: more than 1, and less than the (14.8 / 11.1)^2 = 1.78 of a motor that loses nothing.
+  for (const [rotor, gain] of [["2207-5in", 1.696186], ["1404-3in", 1.660353]]) {
+    for (const seed of [1, 2, 3]) {               // one life draws the same numbers with either battery
+      const [four, three] = ["lipo-4s-1500", "lipo-3s-1300"].map((battery) => new Episode(drone, { rotor, battery }, seed).body);
+      close(four.thrust / three.thrust, gain, `${rotor}, seed ${seed}`);
+    }
   }
 });
 
