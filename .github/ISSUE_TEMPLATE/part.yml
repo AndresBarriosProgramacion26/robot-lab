@@ -1,0 +1,57 @@
+name: Part or measurement
+description: Add a part, or replace an estimate with a better number
+title: "Part: "
+body:
+  - type: input
+    id: part
+    attributes:
+      label: Part
+      description: The name, or the key in parts/parts.js if it is already there.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - motor (stepper)
+        - motor (DC)
+        - battery
+        - rotor
+        - blower
+        - something else
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Numbers and units
+      description: See the table in CONTRIBUTING.md.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      description: If your numbers have different sources, pick the weakest and explain below.
+      options:
+        - measured
+        - datasheet
+        - listing
+        - estimate
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Link or method
+      description: Link the datasheet or product page, or say how you measured. For an estimate, say how you got it.
+    validations:
+      required: true
+  - type: input
+    id: ai
+    attributes:
+      label: AI use
+      description: Did an AI tool help? For what? Write "none" if not.
+    validations:
+      required: true

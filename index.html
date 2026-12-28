@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Robot Lab</title>
+<meta name="claude:search" content="An interactive robotics lab. Pick real parts for a balancing robot, a drone or a ball held up by air, train a small neural network for it in seconds, and watch every neuron while it drives. Switch neurons and sensors off, push the robot, and export the brain as C or Python. A machine-yellow stage shows the robot wired to its network.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffcb2e' d='M0 0h32v32H0z'/%3E%3Cpath d='M11 3h10v18H11z'/%3E%3Ccircle cx='16' cy='23' r='7'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191714);--ink:light-dark(#1a1814,#f4efe4);--soft:light-dark(#5d584e,#b9b2a3);--line:light-dark(#d9d4c8,#3d3931);--stage:light-dark(#ffcb2e,#e8b41c);--on:#1a1814;--red:light-dark(#c9241b,#ff7a6b);--blue:light-dark(#1746c7,#8fabff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:40px}h2{font-size:27px}p{margin:0}
+button,select{font:600 16px/1.2 Barlow,system-ui,sans-serif;min-height:44px;padding:8px 14px;color:inherit;background:none;border:2px solid currentColor;border-radius:0;cursor:pointer}
+select{width:100%;background:var(--bg)}button:disabled{opacity:.45;cursor:default}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--on)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.in{max-width:1240px;margin:auto;padding-inline:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{background:var(--stage);color:var(--on)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:16px 6px}
+.top nav{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+.top nav [aria-pressed=true],.go{background:var(--on);color:#fff;border-color:var(--on)}
+#scene{display:block;width:100%;height:clamp(430px,60vh,600px);touch-action:manipulation}
+#read{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:52px;font-size:17px}#read p{flex:1 1 320px}
+.drive{display:grid;grid-template-columns:auto minmax(200px,1fr) auto;gap:10px 28px;align-items:end;padding-block:8px 22px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.drive label{display:block;font-weight:600}
+@media(max-width:860px){.top nav{order:3;flex:1 1 100%}.top h1{flex:1}.drive{grid-template-columns:minmax(0,1fr)}#scene{height:640px}h1{font-size:34px}}
+</style>
+<section class="stage">
+  <div class="in">
+    <div class="top"><h1>Robot Lab</h1><nav id="robots"></nav><button id="lang"></button></div>
+    <p id="about"></p>
+    <canvas id="scene" tabindex="0" role="application"></canvas>
+    <div id="read"><p id="told" aria-live="polite"></p><button id="cut" hidden></button></div>
+    <div class="drive">
+      <div class="row"><button id="train" class="go"></button><button id="pause"></button><button id="slow" aria-pressed="false"></button></div>
+      <label><span id="agelabel"></span><input type="range" id="age" min="0" step="1"></label>
+      <div><label><span id="pushlabel"></span><input type="range" id="size"></label>
+      <div class="row"><button id="left"></button><button id="right"></button><button id="other"></button></div></div>
+    </div>
+  </div>
+</section>
+<style>
+.know{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;padding-block:36px}
+.know p{color:var(--soft);margin-block:8px 14px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-bottom:10px}
+.bar i{grid-column:1/-1;height:12px;background:var(--line)}.bar i b{display:block;height:100%;background:var(--ink)}
+.bar button{grid-column:1;justify-self:start;border:0;padding:0;text-align:start;text-decoration:underline;text-underline-offset:4px}
+.bar.cut button{text-decoration:line-through}.bar span{font-weight:600;align-self:center}
+#map{display:block;width:100%;aspect-ratio:1.25}.axes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.axes label{font-size:15px}
+@media(max-width:900px){.know{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="in know">
+  <div><h2 id="h-rely"></h2><p id="p-rely"></p><div id="rely"></div></div>
+  <div><h2 id="h-map"></h2><p id="p-map"></p><canvas id="map" role="img"></canvas><div class="axes"><label><span id="l-x"></span><select id="ax"></select></label><label><span id="l-y"></span><select id="ay"></select></label></div></div>
+  <div><h2 id="h-exam"></h2><p id="p-exam"></p><div id="exam"></div></div>
+</section>
+<style>
+.build{background:light-dark(#1a1814,#0f0e0c);color:#f4efe4}.build .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:44px;padding-block:36px}
+.build select{background:transparent}.build option{color:#1a1814;background:#fff}.build label{display:block;margin-top:14px;font-weight:600}.build p{color:#cfc8b8;margin-top:8px}
+pre{margin:12px 0 0;max-height:340px;overflow:auto;font:14px/1.5 ui-monospace,Consolas,monospace;border:2px solid #57524a;padding:14px;white-space:pre}
+#files [aria-pressed=true]{background:#ffcb2e;color:#1a1814;border-color:#ffcb2e}
+@media(max-width:900px){.build .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="build"><div class="in">
+  <div><h2 id="h-parts"></h2><p id="p-parts"></p><div id="parts"></div><p id="stale" role="status"></p></div>
+  <div><h2 id="h-out"></h2><p id="p-out"></p><div class="row" id="files" style="margin-top:14px"></div><pre id="code" tabindex="0"></pre><div class="row" style="margin-top:12px"><button id="copy"></button><button id="save" hidden></button></div></div>
+</div></section>
+<script type="module" src="ui/app.js"></script>
+</body>
+</html>

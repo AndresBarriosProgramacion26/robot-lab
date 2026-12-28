@@ -1,0 +1,42 @@
+name: New robot
+description: Propose a robot for the lab
+title: "Robot: "
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What does it do, and what makes it hard?
+    validations:
+      required: true
+  - type: textarea
+    id: sensors
+    attributes:
+      label: Sensors, with units
+    validations:
+      required: true
+  - type: textarea
+    id: outputs
+    attributes:
+      label: Outputs (what the network controls)
+    validations:
+      required: true
+  - type: textarea
+    id: parts
+    attributes:
+      label: Parts the user can pick
+      description: Say which are already in parts/parts.js and which are new.
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: When does it fail, and when does it pass?
+    validations:
+      required: true
+  - type: input
+    id: ai
+    attributes:
+      label: AI use
+      description: Did an AI tool help? For what? Write "none" if not.
+    validations:
+      required: true
