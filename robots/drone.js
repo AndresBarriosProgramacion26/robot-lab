@@ -22,10 +22,12 @@ export default {
 
   make({ spec, vary, off, part, delay }) {
     const mass = vary(0.26, 0.2) + spec("battery", "mass") / 1000 + 4 * spec("rotor", "mass") / 1000, arm = 0.11;
-    const thrust = spec("rotor", "thrust") * 2;                       // two rotors on each side
+    // Thrust goes with the speed of the propeller squared. The voltages are taken as listed, so they change nothing else.
+    const share = speed(part("battery").volts[0] / part("rotor").volts[0], part("rotor").drop[0]) ** 2;
+    const thrust = spec("rotor", "thrust") * share * 2;               // two rotors on each side
     // Hover throttle of the picked parts as listed, without variation.
     const listed = 0.26 + part("battery").mass[0] / 1000 + (4 * part("rotor").mass[0]) / 1000;
-    return { mass, arm, thrust, inertia: vary(mass * 0.0065, 0.25), lag: spec("rotor", "lag"), hover: Math.min(0.8, (listed * G) / (4 * part("rotor").thrust[0])), uneven: off(0.04), delay: Math.min(delay, 2), noise: 0.01 };
+    return { mass, arm, thrust, inertia: vary(mass * 0.0065, 0.25), lag: spec("rotor", "lag"), hover: Math.min(0.8, (listed * G) / (4 * part("rotor").thrust[0] * share)), uneven: off(0.04), delay: Math.min(delay, 2), noise: 0.01 };
   },
   reset: (r, rng) => ({ x: rng.between(-0.6, 0.6), z: rng.between(-0.5, 0.5), vx: 0, vz: 0, tilt: rng.between(-0.2, 0.2), spin: 0, left: r.hover, right: r.hover }),
   observe: (r, s, rng) => {
@@ -65,5 +67,9 @@ export default {
     return { sensors: Array(6).fill(at(0, -14)), outputs: [at(-a, 0), at(a, 0)], push: [X, Y] };
   },
 };
+// Speed of a DC motor with a propeller at `v` times the voltage its thrust was given at, as a share of the speed there.
+// Propeller torque goes with speed squared and current with torque, so v = (1 - f) r + f r^2, where f is the share of
+// the voltage lost in the winding. This is the positive root, written so that v = 1 gives exactly 1.
+const speed = (v, f) => (2 * v) / (1 - f + Math.sqrt((1 - f) ** 2 + 4 * f * v));
 const clip = (v) => Math.max(-REACH, Math.min(REACH, v));
 const clamp = (v) => Math.max(0, Math.min(1, v));
