@@ -8,7 +8,7 @@ export default {
   slots: { blower: { label: { en: "Blower", ro: "Suflantă" }, default: "blower-slow" } },
   sensors: [
     { id: "error", label: { en: "Distance to mark", ro: "Distanța până la reper" }, unit: "m", scale: 4, note: "Height of the mark minus height of the ball: positive when the ball is below the mark." },
-    { id: "speed", label: { en: "Ball speed", ro: "Viteza bilei" }, unit: "m/s", scale: 1 },
+    { id: "speed", label: { en: "Ball speed", ro: "Viteza bilei" }, unit: "m/s", scale: 1, note: "Positive while the ball goes up." },
     { id: "air", label: { en: "Blower speed", ro: "Turația suflantei" }, unit: "", scale: 4, note: "0 = the speed that just holds the ball, 0.1 = 10% faster." },
   ],
   outputs: [{ id: "blow", label: { en: "Blower", ro: "Suflantă" }, note: "Speed to ask of the blower = holding speed * (1 + 0.35 * blow)." }],

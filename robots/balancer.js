@@ -7,8 +7,8 @@ export default {
   about: { en: "Two wheels, one tower. It falls unless the wheels keep getting under it.", ro: "Două roți și un turn. Cade dacă roțile nu ajung mereu sub el." },
   slots: { motor: { label: { en: "Motors (2)", ro: "Motoare (2)" }, default: "nema17-42x34" }, battery: { label: { en: "Battery", ro: "Baterie" }, default: "3x-18650" } },
   sensors: [
-    { id: "lean", label: { en: "Lean", ro: "Înclinare" }, unit: "rad", scale: 5 },
-    { id: "lean_rate", label: { en: "Lean speed", ro: "Viteza înclinării" }, unit: "rad/s", scale: 0.5 },
+    { id: "lean", label: { en: "Lean", ro: "Înclinare" }, unit: "rad", scale: 5, note: "0 = upright. Positive: the top leans forward, the way a positive drive rolls the wheels." },
+    { id: "lean_rate", label: { en: "Lean speed", ro: "Viteza înclinării" }, unit: "rad/s", scale: 0.5, note: "Positive while the top is tipping forward." },
     { id: "wheel_speed", label: { en: "Wheel speed", ro: "Viteza roților" }, unit: "rad/s", scale: 0.05, note: "Stepper motors: the speed you are commanding (drive added up over time). DC motors: measured wheel speed relative to the body. Positive is forward." },
     { id: "travel", label: { en: "Distance from start", ro: "Distanța de la start" }, unit: "m", scale: 1, limit: TRAVEL, note: "From the wheels: how far they have turned relative to the body (radians) times their radius, 0.0325 m. Starts at 0, positive is forward." },
   ],

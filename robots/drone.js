@@ -7,12 +7,12 @@ export default {
   about: { en: "It has to tilt to move sideways, and it must not tip over doing it.", ro: "Ca să se miște lateral trebuie să se încline, fără să se răstoarne." },
   slots: { rotor: { label: { en: "Motors with propellers (4)", ro: "Motoare cu elice (4)" }, default: "2207-5in" }, battery: { label: { en: "Battery", ro: "Baterie" }, default: "lipo-4s-1500" } },
   sensors: [
-    { id: "x", label: { en: "Sideways offset", ro: "Abatere laterală" }, unit: "m", scale: 1, limit: REACH },
-    { id: "z", label: { en: "Height offset", ro: "Abatere pe înălțime" }, unit: "m", scale: 1, limit: REACH },
-    { id: "vx", label: { en: "Sideways speed", ro: "Viteză laterală" }, unit: "m/s", scale: 0.5 },
-    { id: "vz", label: { en: "Climb speed", ro: "Viteză verticală" }, unit: "m/s", scale: 0.5 },
-    { id: "tilt", label: { en: "Tilt", ro: "Înclinare" }, unit: "rad", scale: 2 },
-    { id: "spin", label: { en: "Tilt speed", ro: "Viteza înclinării" }, unit: "rad/s", scale: 0.2 },
+    { id: "x", label: { en: "Sideways offset", ro: "Abatere laterală" }, unit: "m", scale: 1, limit: REACH, note: "Position of the drone minus the mark: positive when the drone is to the right of the mark." },
+    { id: "z", label: { en: "Height offset", ro: "Abatere pe înălțime" }, unit: "m", scale: 1, limit: REACH, note: "Height of the drone minus the mark: positive when the drone is above the mark." },
+    { id: "vx", label: { en: "Sideways speed", ro: "Viteză laterală" }, unit: "m/s", scale: 0.5, note: "Positive while the drone moves to the right." },
+    { id: "vz", label: { en: "Climb speed", ro: "Viteză verticală" }, unit: "m/s", scale: 0.5, note: "Positive while the drone climbs." },
+    { id: "tilt", label: { en: "Tilt", ro: "Înclinare" }, unit: "rad", scale: 2, note: "0 = level. Positive: leaning to the right (left side higher), which pushes the drone to the right." },
+    { id: "spin", label: { en: "Tilt speed", ro: "Viteza înclinării" }, unit: "rad/s", scale: 0.2, note: "Positive while the drone is rotating to lean further right." },
   ],
   outputs: [
     { id: "lift", label: { en: "Lift", ro: "Ridică" }, note: "Base throttle = hover * (1 + 0.8 * lift), from 0 to 1, where hover is the throttle that just holds the drone." },
