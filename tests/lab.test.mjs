@@ -103,10 +103,11 @@ const DC = { motor: "jgb37-520", battery: "3x-18650" };
 /** One very short step of a balancer exactly as listed. Returns the state after it. */
 const DT = 1e-7;
 const nudge = (body, state, u, push = 0) => { const after = { ...state }; ({ ...balancer, dt: DT }).step(body, after, [u], push); return after; };
-// Wheels move and spin (a disc: half as much again), the body moves and leans, the rotors spin with the wheels. For an upright robot.
-const energy = (r, s) => {
-  const rotors = 2 * PARTS[DC.motor].rotor[0] * 1e-7 * PARTS[DC.motor].gear[0] ** 2;
-  return 0.5 * (1.5 * r.wheels * s.v ** 2 + r.mass * (s.v + r.height * s.rate) ** 2 + r.inertia * s.rate ** 2 + rotors * (s.v / r.radius - s.rate) ** 2);
+// Wheels move and spin (a disc: half as much again), the body moves and leans. The rotors turn with the body, plus the gear
+// times how fast the wheels turn in it. For an upright robot.
+const energy = (r, s, motor = DC.motor) => {
+  const { rotor: [rotor], gear: [gear] = [1] } = PARTS[motor], spin = s.rate + gear * (s.v / r.radius - s.rate);
+  return 0.5 * (1.5 * r.wheels * s.v ** 2 + r.mass * (s.v + r.height * s.rate) ** 2 + r.inertia * s.rate ** 2 + 2 * rotor * 1e-7 * spin ** 2);
 };
 
 test("the DC motors of the balancer put in exactly the energy the robot gains", () => {
@@ -115,6 +116,14 @@ test("the DC motors of the balancer put in exactly the energy the robot gains", 
   const torque = 2 * ((u * r.volts) / r.ohms) * r.kt * r.gear * r.efficiency;
   const work = 0.5 * torque * turning * DT;
   assert.ok(Math.abs(energy(r, s) / work - 1) < 1e-3, `energy / work = ${energy(r, s) / work}`);
+});
+
+test("the stepper motors of the balancer put in exactly the energy the robot gains", () => {
+  for (const motor of ofKind("motor").filter((id) => PARTS[id].type === "stepper")) {
+    const r = build(balancer, { motor, battery: "3x-18650" }), speed = 1;   // 1 rad/s behind the commanded speed: 0.05 N m per motor
+    const s = nudge(r, { ...STILL, speed }, 0), work = 0.5 * 2 * 0.05 * speed * (s.v / r.radius - s.rate) * DT;
+    assert.ok(Math.abs(energy(r, s, motor) / work - 1) < 1e-3, `${motor}: energy / work = ${energy(r, s, motor) / work}`);
+  }
 });
 
 test("with no voltage, the turning wheels of a DC balancer are braked at least as hard as by back-EMF alone", () => {

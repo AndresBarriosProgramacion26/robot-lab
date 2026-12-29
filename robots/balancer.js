@@ -28,8 +28,10 @@ export default {
     const gear = stepper ? 1 : spec("motor", "gear");
     const body = { mass, height, inertia, radius, wheels, stepper, delay, grip: vary(0.9, 0.25), bias: off(0.02), angleNoise: vary(0.004, 0.25), gyroNoise: vary(0.01, 0.25) };
     body.wheelInertia = 0.5 * wheels * radius ** 2;
-    // The motors sit on the body, so their rotors turn at (v / radius - rate), times the gear: this couples lean and travel.
+    // The motors sit on the body, so a rotor turns at rate + gear * (v / radius - rate) = gear * (v / radius - share * rate).
+    // With no gearbox that is the speed of the wheel, whatever the lean does. Assumes a gearbox that keeps the direction.
     body.rotors = 2 * spec("motor", "rotor") * 1e-7 * gear ** 2;
+    body.share = 1 - 1 / gear;
     if (stepper) Object.assign(body, { torque: spec("motor", "torque"), top: spec("motor", "top") });
     else Object.assign(body, { gear, kt: 60 / (2 * Math.PI * spec("motor", "kv")), ohms: spec("motor", "ohms"), idle: spec("motor", "idle"), efficiency: spec("motor", "efficiency"), volts: spec("battery", "volts") });
     return body;
@@ -59,8 +61,8 @@ export default {
         const shaft = r.kt * ((u * r.volts - relative * r.gear * r.kt) / r.ohms - r.idle * Math.tanh(relative * 2));
         torque = 2 * shaft * r.gear * (shaft * relative >= 0 ? r.efficiency : 1 / r.efficiency);
       }
-      const sin = Math.sin(s.lean), cos = Math.cos(s.lean), arm = r.mass * r.height, k = arm * cos - r.rotors / r.radius;
-      const a = total + (r.wheelInertia + r.rotors) / r.radius ** 2, d = r.inertia + arm * r.height + r.rotors, det = a * d - k * k;
+      const sin = Math.sin(s.lean), cos = Math.cos(s.lean), arm = r.mass * r.height, k = arm * cos - (r.rotors * r.share) / r.radius;
+      const a = total + (r.wheelInertia + r.rotors) / r.radius ** 2, d = r.inertia + arm * r.height + r.rotors * r.share ** 2, det = a * d - k * k;
       const swing = arm * sin * s.rate ** 2, moment = arm * G * sin + push * r.height * cos;
       // Both accelerations for a motor torque t, and the force the floor then gives the wheels.
       const forward = (t) => (d * (t / r.radius + push + swing) - k * (moment - t)) / det;
