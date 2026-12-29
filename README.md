@@ -18,12 +18,12 @@ To run it on your computer, first download the project (**Code**, then **Downloa
 
 | Test of the balancing robot | Push of 6 N | 9 N | 12 N |
 |---|---|---|---|
-| Here, 200 robots, stepper motors, within 20 cm of the start after 20 s. Checked on 28 December 2026 | 100% | 99% | 47.5% |
+| Here, 200 robots, stepper motors, within 20 cm of the start after 20 s. Checked on 29 December 2026 | 100% | 99% | 51% |
 | Same brain in MuJoCo, 200 other robots, within 20 cm of the start after 20 s. Checked on 29 December 2026 | 100% | 100% | 52.5% |
 
-On the same 200 robots this simulator gives 100%, 100% and 52%. To rerun both: `pip install mujoco numpy`, then `python compare/mujoco.py` (Node is needed too; it took about 6 minutes on a busy PC). The main differences in the MuJoCo model: a free 3D body on two wheels with real contact, so the wheels can slip (here the motor torque is cut before they do, and grip is worked out from the weight at rest); a slightly soft floor; and each stepper's rotor turns with its wheel (here it is also coupled to the lean, a small error).
+On the same 200 robots this simulator gives 100%, 100% and 53.5%. To rerun both: `pip install mujoco numpy`, then `python compare/mujoco.py` (Node is needed too; it took about 6 minutes on a busy PC). The main differences in the MuJoCo model: a free 3D body on two wheels with real contact, so the wheels can slip (here the motor torque is cut before they do, and grip is worked out from the weight at rest), and a slightly soft floor.
 
-With DC motors, 94.5% of 200 robots here pass with a push of 6 N, 14% with 9 N and none with 12 N.
+With DC motors, 96% of 200 robots here pass with a push of 6 N, 15.5% with 9 N and none with 12 N.
 
 The arm passes if it ends within 0.1 rad of the mark and never ran into an end stop. Of 200 arms here, 99% pass with a push of 6 N, 76% with 9 N and 35% with 12 N. Checked on 28 December 2026.
 
